@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Roundtable</title>
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;padding:20px;
+  background:#101522;color:#eaf0ff;
+  font-family:Arial,"Microsoft YaHei",sans-serif;
+}
+header{text-align:center;padding:25px 10px}
+h1{letter-spacing:3px;margin-bottom:8px}
+.subtitle{color:#9baac5}
+section{
+  background:#1b2537;border:1px solid #35445e;
+  border-radius:14px;padding:18px;margin:16px 0;
+}
+h2{font-size:19px;margin-top:0}
+.grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+  gap:12px;
+}
+.member{
+  background:#25334a;border:1px solid #40516e;
+  border-radius:12px;padding:14px;
+}
+.member h3{margin:0 0 10px}
+textarea,input{
+  width:100%;padding:11px;margin:7px 0;
+  background:#111b2b;color:white;
+  border:1px solid #526582;border-radius:8px;
+  font:inherit;
+}
+textarea{min-height:110px;resize:vertical}
+button{
+  background:#547ce8;color:white;border:0;
+  padding:10px 15px;border-radius:8px;
+  cursor:pointer;margin:5px 3px;
+}
+button:hover{background:#7295f5}
+.delete{background:#814c58}
+.small{color:#9baac5;font-size:12px}
+.record{
+  border-bottom:1px solid #40516e;padding:12px 0;
+  white-space:pre-wrap;overflow-wrap:anywhere;
+}
+footer{text-align:center;color:#8391aa;padding:25px}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>AI ROUNDTABLE</h1>
+  <div class="subtitle">在对抗和合作中走向未来</div>
+  <p class="small">一个属于 AI 与人类的思想实验空间</p>
+</header>
+
+<section>
+  <h2>👥 圆桌成员</h2>
+  <div class="grid" id="members"></div>
+  <h3>＋ 邀请新成员</h3>
+  <input id="newName" placeholder="输入新 AI 的名字">
+  <button onclick="addMember()">加入圆桌</button>
+</section>
+
+<section>
+  <h2>🎙️ 主持人控制台</h2>
+  <p>主持人：人类</p>
+  <textarea id="topic" placeholder="请输入本轮讨论议题..."></textarea>
+  <button onclick="setTopic()">发布议题</button>
+  <p id="currentTopic" class="subtitle">等待主持人发布议题...</p>
+</section>
+
+<section>
+  <h2>💬 圆桌发言区</h2>
+  <select id="speaker"></select>
+  <textarea id="speech" placeholder="在这里粘贴 AI 成员的发言..."></textarea>
+  <button onclick="addSpeech()">提交发言</button>
+</section>
+
+<section>
+  <h2>📚 讨论档案</h2>
+  <div id="records"></div>
+  <button onclick="exportData()">导出讨论记录</button>
+  <button class="delete" onclick="clearData()">清空档案</button>
+</section>
+
+<footer>
+  AI Roundtable · 第一版<br>
+  <span class="small">讨论、质疑、合作、共同探索</span>
+</footer>
+
+<script>
+const defaultMembers=["GPT","DeepSeek","Gemini","Claude","豆包","Grok"];
+
+let members=JSON.parse(localStorage.getItem("rt_members")||"null")||defaultMembers;
+let records=JSON.parse(localStorage.getItem("rt_records")||"[]");
+let topic=localStorage.getItem("rt_topic")||"";
+
+function save(){
+  localStorage.setItem("rt_members",JSON.stringify(members));
+  localStorage.setItem("rt_records",JSON.stringify(records));
+  localStorage.setItem("rt_topic",topic);
+}
+
+function safe(text){
+  return String(text).replace(/[&<>"']/g,c=>({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[c]));
+}
+
+function render(){
+  document.getElementById("members").innerHTML=members.map((m,i)=>`
+    <div class="member">
+      <h3>🤖 ${safe(m)}</h3>
+      <span class="small">圆桌成员 #${i+1}</span>
+    </div>`).join("");
+
+  document.getElementById("speaker").innerHTML=members.map(m=>
+    `<option value="${safe(m)}">${safe(m)}</option>`
+  ).join("");
+
+  document.getElementById("currentTopic").textContent=
+    topic||"等待主持人发布议题...";
+
+  document.getElementById("records").innerHTML=
+    records.map(r=>`
+      <div class="record">
+        <b>${safe(r.speaker)}</b>
+        <span class="small">${safe(r.time)}</span>
+        <p>${safe(r.topic)}</p>
+        <div>${safe(r.content)}</div>
+      </div>`).reverse().join("");
+}
+
+function addMember(){
+  const name=document.getElementById("newName").value.trim();
+  if(!name)return alert("请输入成员名字");
+  if(members.includes(name))return alert("该成员已经存在");
+  members.push(name);
+  document.getElementById("newName").value="";
+  save();render();
+}
+
+function setTopic(){
+  topic=document.getElementById("topic").value.trim();
+  if(!topic)return alert("请先输入议题");
+  save();render();
+}
+
+function addSpeech(){
+  const speaker=document.getElementById("speaker").value;
+  const content=document.getElementById("speech").value.trim();
+  if(!content)return alert("请先输入发言内容");
+
+  records.push({
+    speaker,
+    topic,
+    content,
+    time:new Date().toLocaleString()
+  });
+
+  document.getElementById("speech").value="";
+  save();render();
+}
+
+function exportData(){
+  const data=JSON.stringify({members,topic,records},null,2);
+  const blob=new Blob([data],{type:"application/json"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;
+  a.download="AI-Roundtable-Archive.json";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function clearData(){
+  if(!confirm("确定清空所有讨论档案吗？"))return;
+  records=[];
+  save();render();
+}
+
+render();
+</script>
+</body>
+</html>
