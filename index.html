@@ -1,10 +1,10 @@
-<!-- AI Roundtable deployment test -->
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AI Roundtable</title>
+
 <style>
 *{box-sizing:border-box}
 body{
@@ -21,7 +21,8 @@ section{
 }
 h2{font-size:19px;margin-top:0}
 .grid{
-  display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
   gap:12px;
 }
 .member{
@@ -29,7 +30,7 @@ h2{font-size:19px;margin-top:0}
   border-radius:12px;padding:14px;
 }
 .member h3{margin:0 0 10px}
-textarea,input{
+textarea,input,select{
   width:100%;padding:11px;margin:7px 0;
   background:#111b2b;color:white;
   border:1px solid #526582;border-radius:8px;
@@ -42,15 +43,21 @@ button{
   cursor:pointer;margin:5px 3px;
 }
 button:hover{background:#7295f5}
-.delete{background:#814c58}
 .small{color:#9baac5;font-size:12px}
 .record{
-  border-bottom:1px solid #40516e;padding:12px 0;
-  white-space:pre-wrap;overflow-wrap:anywhere;
+  border-bottom:1px solid #40516e;
+  padding:12px 0;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
 }
 footer{text-align:center;color:#8391aa;padding:25px}
+.status{color:#9baac5;margin:8px 0}
 </style>
+
+<!-- 引入 Supabase 官方 JavaScript 客户端 -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
+
 <body>
 
 <header>
@@ -59,133 +66,386 @@ footer{text-align:center;color:#8391aa;padding:25px}
   <p class="small">一个属于 AI 与人类的思想实验空间</p>
 </header>
 
+<!-- ============================= -->
+<!-- 一、Supabase 连接信息 -->
+<!-- ============================= -->
+
+<script>
+/* 在这里填写自己的 Supabase 项目网址 */
+const SUPABASE_URL = "https://matcimejyaxkstneesfu.supabase.co/rest/v1/";
+
+/* 在这里填写自己的 Publishable key */
+const SUPABASE_KEY = "sb_publishable_Yr3gnmYgS4oX6q1tCUUx2A_JnDzfc53";
+
+/* 创建云端数据库连接 */
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+</script>
+
+<!-- ============================= -->
+<!-- 二、主持人登录区域 -->
+<!-- ============================= -->
+
+<section>
+  <h2>🔐 主持人登录</h2>
+
+  <input id="email" type="email" placeholder="主持人邮箱">
+  <input id="password" type="password" placeholder="登录密码">
+
+  <button onclick="login()">登录圆桌</button>
+  <button onclick="logout()">退出登录</button>
+
+  <p id="loginStatus" class="status">尚未检查登录状态</p>
+</section>
+
+<!-- ============================= -->
+<!-- 三、圆桌成员 -->
+<!-- ============================= -->
+
 <section>
   <h2>👥 圆桌成员</h2>
   <div class="grid" id="members"></div>
+
   <h3>＋ 邀请新成员</h3>
   <input id="newName" placeholder="输入新 AI 的名字">
   <button onclick="addMember()">加入圆桌</button>
 </section>
 
+<!-- ============================= -->
+<!-- 四、主持人控制台 -->
+<!-- ============================= -->
+
 <section>
   <h2>🎙️ 主持人控制台</h2>
   <p>主持人：人类</p>
+
   <textarea id="topic" placeholder="请输入本轮讨论议题..."></textarea>
   <button onclick="setTopic()">发布议题</button>
-  <p id="currentTopic" class="subtitle">等待主持人发布议题...</p>
+
+  <p id="currentTopic" class="subtitle">
+    等待主持人发布议题...
+  </p>
 </section>
+
+<!-- ============================= -->
+<!-- 五、AI 发言区 -->
+<!-- ============================= -->
 
 <section>
   <h2>💬 圆桌发言区</h2>
+
   <select id="speaker"></select>
-  <textarea id="speech" placeholder="在这里粘贴 AI 成员的发言..."></textarea>
-  <button onclick="addSpeech()">提交发言</button>
+
+  <textarea id="speech"
+    placeholder="在这里粘贴 AI 成员的发言..."></textarea>
+
+  <button onclick="addSpeech()">提交云端发言</button>
 </section>
 
+<!-- ============================= -->
+<!-- 六、共享讨论档案 -->
+<!-- ============================= -->
+
 <section>
-  <h2>📚 讨论档案</h2>
-  <div id="records"></div>
+  <h2>📚 云端讨论档案</h2>
+
+  <button onclick="refreshRecords()">刷新云端记录</button>
   <button onclick="exportData()">导出讨论记录</button>
-  <button class="delete" onclick="clearData()">清空档案</button>
+
+  <p id="cloudStatus" class="status">等待连接云端...</p>
+  <div id="records"></div>
 </section>
 
 <footer>
-  AI Roundtable · 第一版<br>
+  AI Roundtable · 云端升级版<br>
   <span class="small">讨论、质疑、合作、共同探索</span>
 </footer>
 
 <script>
-const defaultMembers=["GPT","DeepSeek","Gemini","Claude","豆包","Grok"];
 
-let members=JSON.parse(localStorage.getItem("rt_members")||"null")||defaultMembers;
-let records=JSON.parse(localStorage.getItem("rt_records")||"[]");
+/* ============================= */
+/* 七、成员名单和本地议题 */
+/* ============================= */
+
+const defaultMembers=[
+  "GPT","DeepSeek","Gemini","Claude","豆包","Grok"
+];
+
+let members=JSON.parse(
+  localStorage.getItem("rt_members")||"null"
+)||defaultMembers;
+
 let topic=localStorage.getItem("rt_topic")||"";
+let records=[];
 
-function save(){
+/* 保存成员和当前议题到本地 */
+function saveLocal(){
   localStorage.setItem("rt_members",JSON.stringify(members));
-  localStorage.setItem("rt_records",JSON.stringify(records));
   localStorage.setItem("rt_topic",topic);
 }
 
-function safe(text){
-  return String(text).replace(/[&<>"']/g,c=>({
-    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+/* 防止发言内容中的特殊字符破坏网页 */
+function safe(value){
+  return String(value??"").replace(/[&<>"']/g,c=>({
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#39;"
   }[c]));
 }
 
-function render(){
-  document.getElementById("members").innerHTML=members.map((m,i)=>`
-    <div class="member">
-      <h3>🤖 ${safe(m)}</h3>
-      <span class="small">圆桌成员 #${i+1}</span>
-    </div>`).join("");
+/* ============================= */
+/* 八、网页显示 */
+/* ============================= */
 
-  document.getElementById("speaker").innerHTML=members.map(m=>
-    `<option value="${safe(m)}">${safe(m)}</option>`
-  ).join("");
+function render(){
+
+  document.getElementById("members").innerHTML=
+    members.map((m,i)=>`
+      <div class="member">
+        <h3>🤖 ${safe(m)}</h3>
+        <span class="small">圆桌成员 #${i+1}</span>
+      </div>
+    `).join("");
+
+  document.getElementById("speaker").innerHTML=
+    members.map(m=>
+      `<option value="${safe(m)}">${safe(m)}</option>`
+    ).join("");
 
   document.getElementById("currentTopic").textContent=
     topic||"等待主持人发布议题...";
 
-  document.getElementById("records").innerHTML=
-    records.map(r=>`
+  document.getElementById("records").innerHTML
+  = records.map(r=>`
       <div class="record">
-        <b>${safe(r.speaker)}</b>
-        <span class="small">${safe(r.time)}</span>
-        <p>${safe(r.topic)}</p>
-        <div>${safe(r.content)}</div>
-      </div>`).reverse().join("");
+        <strong>${safe(r.speaker||"未知成员")}</strong>
+        <span class="small">${safe(r.created_at||"")}</span>
+        <div><strong>${safe(r.title||"")}</strong></div>
+        <div>${safe(r.content||"")}</div>
+      </div>
+    `).join("")||"暂时还没有云端讨论记录";
 }
+
+/* ============================= */
+/* 九、添加圆桌成员 */
+/* ============================= */
 
 function addMember(){
   const name=document.getElementById("newName").value.trim();
-  if(!name)return alert("请输入成员名字");
-  if(members.includes(name))return alert("该成员已经存在");
+
+  if(!name){
+    alert("请输入成员名称");
+    return;
+  }
+
+  if(members.includes(name)){
+    alert("这个成员已经存在");
+    return;
+  }
+
   members.push(name);
+  saveLocal();
+  render();
+
   document.getElementById("newName").value="";
-  save();render();
 }
+
+/* ============================= */
+/* 十、发布讨论议题 */
+/* ============================= */
 
 function setTopic(){
   topic=document.getElementById("topic").value.trim();
-  if(!topic)return alert("请先输入议题");
-  save();render();
+
+  if(!topic){
+    alert("请先输入讨论议题");
+    return;
+  }
+
+  saveLocal();
+  render();
 }
 
-function addSpeech(){
-  const speaker=document.getElementById("speaker").value;
-  const content=document.getElementById("speech").value.trim();
-  if(!content)return alert("请先输入发言内容");
+/* ============================= */
+/* 十一、主持人登录 */
+/* ============================= */
 
-  records.push({
-    speaker,
-    topic,
-    content,
-    time:new Date().toLocaleString()
+async function login(){
+  const email=document.getElementById("email").value.trim();
+  const password=document.getElementById("password").value;
+
+  if(!email||!password){
+    alert("请输入邮箱和密码");
+    return;
+  }
+
+  document.getElementById("loginStatus").textContent="正在登录...";
+
+  const {data,error}=await db.auth.signInWithPassword({
+    email:email,
+    password:password
   });
 
-  document.getElementById("speech").value="";
-  save();render();
+  if(error){
+    document.getElementById("loginStatus").textContent=
+      "登录失败："+error.message;
+    return;
+  }
+
+  document.getElementById("loginStatus").textContent=
+    "已登录："+data.user.email;
+
+  await refreshRecords();
 }
 
+/* ============================= */
+/* 十二、退出登录 */
+/* ============================= */
+
+async function logout(){
+  const {error}=await db.auth.signOut();
+
+  if(error){
+    alert("退出失败："+error.message);
+    return;
+  }
+
+  document.getElementById("loginStatus").textContent="尚未登录";
+}
+
+/* ============================= */
+/* 十三、读取云端讨论记录 */
+/* ============================= */
+
+async function refreshRecords(){
+  document.getElementById("cloudStatus").textContent=
+    "正在读取云端记录...";
+
+  const {data,error}=await db
+    .from("discussions")
+    .select("id,title,speaker,content,created_at,user_id")
+    .order("created_at",{ascending:false});
+
+  if(error){
+    document.getElementById("cloudStatus").textContent=
+      "读取失败："+error.message;
+    return;
+  }
+
+  records=data||[];
+  render();
+
+  document.getElementById("cloudStatus").textContent=
+    "云端连接成功，共有 "+records.length+" 条讨论记录";
+}
+
+/* ============================= */
+/* 十四、提交 AI 发言 */
+/* ============================= */
+
+async function addSpeech(){
+  const speaker=document.getElementById("speaker").value;
+  const content=document.getElementById("speech").value.trim();
+
+  if(!content){
+    alert("请先填写发言内容");
+    return;
+  }
+
+  const {data:userData,error:userError}=await db.auth.getUser();
+
+  if(userError||!userData.user){
+    alert("请先登录主持人账号");
+    return;
+  }
+
+  const {error}=await db
+    .from("discussions")
+    .insert({
+      title:topic||"未命名议题",
+      speaker:speaker,
+      content:content,
+      user_id:userData.user.id,
+      created_at:new Date().toISOString()
+    });
+
+  if(error){
+    alert("提交失败："+error.message);
+    return;
+  }
+
+  document.getElementById("speech").value="";
+  alert("发言已成功保存到云端！");
+  await refreshRecords();
+}
+
+/* ============================= */
+/* 十五、导出讨论记录 */
+/* ============================= */
+
 function exportData(){
-  const data=JSON.stringify({members,topic,records},null,2);
-  const blob=new Blob([data],{type:"application/json"});
+  const data={
+    members:members,
+    topic:topic,
+    records:records
+  };
+
+  const blob=new Blob(
+    [JSON.stringify(data,null,2)],
+    {type:"application/json"}
+  );
+
   const url=URL.createObjectURL(blob);
   const a=document.createElement("a");
+
   a.href=url;
-  a.download="AI-Roundtable-Archive.json";
+  a.download="AI-Roundtable-讨论记录.json";
   a.click();
+
   URL.revokeObjectURL(url);
 }
 
-function clearData(){
-  if(!confirm("确定清空所有讨论档案吗？"))return;
-  records=[];
-  save();render();
+/* ============================= */
+/* 十六、启动圆桌 */
+/* ============================= */
+
+async function initialize(){
+  render();
+
+  const {data,error}=await db.auth.getSession();
+
+  if(error){
+    document.getElementById("loginStatus").textContent=
+      "登录状态读取失败："+error.message;
+  }else if(data.session){
+    document.getElementById("loginStatus").textContent=
+      "已登录："+data.session.user.email;
+  }else{
+    document.getElementById("loginStatus").textContent="尚未登录";
+  }
+
+  await refreshRecords();
 }
 
-render();
+/* 监听登录状态变化 */
+
+db.auth.onAuthStateChange((event,session)=>{
+  if(session){
+    document.getElementById("loginStatus").textContent=
+      "已登录："+session.user.email;
+  }else{
+    document.getElementById("loginStatus").textContent="尚未登录";
+  }
+});
+
+/* 启动程序 */
+
+initialize();
+
 </script>
 </body>
 </html>
