@@ -203,13 +203,11 @@ function safe(value){
 
 function render(){
 
-  document.getElementById("members").innerHTML=
-    members.map((m,i)=>`
-      <div class="member">
-        <h3>🤖 ${safe(m)}</h3>
-        <span class="small">圆桌成员 #${i+1}</span>
-      </div>
-    `).join("");
+  document.getElementById("speaker").innerHTML=
+  `<option value="主持人">主持人</option>`+
+  members.map(m=>
+    `<option value="${safe(m)}">${safe(m)}</option>`
+  ).join("");
 
   document.getElementById("speaker").innerHTML=
     members.map(m=>
