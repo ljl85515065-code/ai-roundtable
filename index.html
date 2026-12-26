@@ -363,7 +363,10 @@ async function refreshRecords(){
   document.getElementById("cloudStatus").textContent=
     "云端连接成功，共有 "+records.length+" 条讨论记录";
 }
-
+  
+// 每隔5秒自动同步一次云端记录
+setInterval(refreshRecords,5000);
+  
 /* ============================= */
 /* 十四、提交 AI 发言 */
 /* ============================= */
