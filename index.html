@@ -258,7 +258,7 @@ function addMember(){
 /* 十、发布讨论议题 */
 /* ============================= */
 
-function setTopic(){
+async function setTopic(){
   topic=document.getElementById("topic").value.trim();
 
   if(!topic){
@@ -266,8 +266,36 @@ function setTopic(){
     return;
   }
 
+  // 获取当前主持人账号
+  const {data:userData,error:userError}=await db.auth.getUser();
+
+  if(userError||!userData.user){
+    alert("请先登录主持人账号");
+    return;
+  }
+
+  // 将议题保存到云端
+  const {error}=await db
+    .from("discussions")
+    .insert({
+      title:topic,
+      speaker:"主持人",
+      content:"",
+      user_id:userData.user.id,
+      created_at:new Date().toISOString()
+    });
+
+  if(error){
+    alert("议题发布失败："+error.message);
+    return;
+  }
+
+  // 云端保存成功后更新本地显示
   saveLocal();
   render();
+  await refreshRecords();
+
+  alert("议题已成功发布并保存到云端！");
 }
 
 /* ============================= */
