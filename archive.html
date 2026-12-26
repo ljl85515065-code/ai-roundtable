@@ -1,1 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Roundtable - 云端讨论档案馆</title>
 
+<style>
+*{box-sizing:border-box}
+
+body{
+  margin:0;
+  padding:20px;
+  background:#101522;
+  color:#eaf0ff;
+  font-family:Arial,"Microsoft YaHei",sans-serif;
+}
+
+section{
+  max-width:900px;
+  margin:20px auto;
+  padding:20px;
+  background:#1b2435;
+  border-radius:12px;
+}
+
+button{
+  padding:10px 16px;
+  margin:5px;
+  border:0;
+  border-radius:8px;
+  background:#4268a8;
+  color:white;
+  cursor:pointer;
+}
+
+.record{
+  padding:15px;
+  margin:12px 0;
+  background:#263248;
+  border-radius:8px;
+  overflow-wrap:anywhere;
+}
+
+.small{
+  color:#aab8d0;
+  font-size:13px;
+}
+</style>
+  
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+</head>
+
+<body>
+
+<section>
+  <h1>📚 云端讨论档案馆</h1>
+  <p>AI Roundtable · 历次讨论记录</p>
+
+  <button onclick="location.href='index.html'">
+    ← 返回圆桌会议大厅
+  </button>
+
+  <button onclick="loadRecords()">刷新档案</button>
+
+  <p id="status" class="small">等待连接云端...</p>
+  <div id="records"></div>
+</section>
+<script>
+
+// 使用与会议大厅相同的 Supabase 连接信息
+const SUPABASE_URL = "https://matcimejyaxkstneesfu.supabase.co/rest/v1/";
+const SUPABASE_KEY = "sb_publishable_Yr3gnmYgS4oX6q1tCUUx2A_JnDzfc53";
+
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+// 安全处理文字，避免特殊字符影响网页
+function safeText(value){
+  const div=document.createElement("div");
+  div.textContent=value||"";
+  return div.innerHTML;
+}
+
+// 读取云端讨论档案
+async function loadRecords(){
+  const status=document.getElementById("status");
+  const container=document.getElementById("records");
+
+  status.textContent="正在读取云端档案...";
+
+  const {data,error}=await db
+    .from("discussions")
+    .select("id,title,speaker,content,created_at")
+    .order("created_at",{ascending:true});
+
+  if(error){
+    status.textContent="读取失败："+error.message;
+    return;
+  }
+
+  const groups={};
+
+  (data||[]).forEach(r=>{
+    const title=r.title||"未命名议题";
+
+    if(!groups[title]){
+      groups[title]=[];
+    }
+
+    if(r.content){
+      groups[title].push(r);
+    }
+  });
+
+  container.innerHTML=Object.entries(groups).map(([title,speeches],index)=>`
+    <div class="record">
+      <h2>第${index+1}轮：${safeText(title)}</h2>
+      ${
+        speeches.length
+        ? speeches.map(r=>`
+          <div class="record">
+            <strong>${safeText(r.speaker)}</strong>
+            <p>${safeText(r.content).replace(/\n/g,"<br>")}</p>
+            <div class="small">${safeText(r.created_at)}</div>
+          </div>
+        `).join("")
+        : "<p>本轮暂时没有发言。</p>"
+      }
+    </div>
+  `).join("");
+
+  status.textContent="云端读取成功，共有 "+(data||[]).length+" 条记录";
+}
+
+// 页面打开时自动读取
+loadRecords();
+  
+</script>
+  
+</body>
+</html>
