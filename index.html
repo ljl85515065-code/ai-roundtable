@@ -209,11 +209,6 @@ function render(){
     `<option value="${safe(m)}">${safe(m)}</option>`
   ).join("");
 
-  document.getElementById("speaker").innerHTML=
-    members.map(m=>
-      `<option value="${safe(m)}">${safe(m)}</option>`
-    ).join("");
-
   document.getElementById("currentTopic").textContent=
     topic||"等待主持人发布议题...";
 
