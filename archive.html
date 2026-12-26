@@ -116,20 +116,26 @@ async function loadRecords(){
   });
 
   container.innerHTML=Object.entries(groups).map(([title,speeches],index)=>`
-    <div class="record">
-      <h2>第${index+1}轮：${safeText(title)}</h2>
-      ${
-        speeches.length
-        ? speeches.map(r=>`
-          <div class="record">
-            <strong>${safeText(r.speaker)}</strong>
-            <p>${safeText(r.content).replace(/\n/g,"<br>")}</p>
-            <div class="small">${safeText(r.created_at)}</div>
-          </div>
-        `).join("")
-        : "<p>本轮暂时没有发言。</p>"
-      }
-    </div>
+    <details class="record">
+      <summary>
+        <strong>第${index+1}轮：${safeText(title)}</strong>
+        <span class="small">（${speeches.length} 条发言）</span>
+      </summary>
+
+      <div style="margin-top:15px">
+        ${
+          speeches.length
+          ? speeches.map(r=>`
+            <div class="record">
+              <strong>🗣️ ${safeText(r.speaker||"未知发言者")}</strong>
+              <p>${safeText(r.content).replace(/\n/g,"<br>")}</p>
+              <div class="small">${safeText(r.created_at)}</div>
+            </div>
+          `).join("")
+          : "<p>本轮暂时没有发言。</p>"
+        }
+      </div>
+    </details>
   `).join("");
 
   status.textContent="云端读取成功，共有 "+(data||[]).length+" 条记录";
