@@ -151,11 +151,12 @@ const db = window.supabase.createClient(
 <section>
   <h2>📚 云端讨论档案</h2>
 
-  <button onclick="refreshRecords()">刷新云端记录</button>
-  <button onclick="exportData()">导出讨论记录</button>
+  <p>所有历次 AI 圆桌讨论内容都保存在这里。</p>
 
-  <p id="cloudStatus" class="status">等待连接云端...</p>
-  <div id="records"></div>
+  <button onclick="window.location.href='archive.html'">
+    📖 进入云端讨论档案馆
+  </button>
+
 </section>
 
 <footer>
